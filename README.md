@@ -18,7 +18,7 @@
 | `src/services/covers.ts` | 封面上傳到 Storage；Storage 不能用時退回存在資料庫 |
 | `src/services/api.ts` | 呼叫伺服器端函式 |
 | `src/services/cache.ts` | 把上次的清單存在裝置上，開站先顯示 |
-| `api/` | Vercel 函式：`cover-search`（Steam／IGDB／Google 封面搜尋）、`genre`（Gemini 類型判斷）、`image`（圖片轉送） |
+| `api/` | Vercel 函式：`cover-search`（Steam／IGDB／維基百科封面搜尋）、`genre`（Gemini 類型判斷）、`image`（圖片轉送） |
 | `firestore.rules`、`storage.rules` | 建議的 Firebase 權限規則 |
 
 ## 本機開發

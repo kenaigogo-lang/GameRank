@@ -402,7 +402,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({ isOpen, onClose, onS
         {isSearchOpen && (
           <div className="sheet">
             <div className="mhead">
-              <h2>SEARCH COVER<small>從 Steam、IGDB、Google 搜尋封面</small></h2>
+              <h2>SEARCH COVER<small>從 Steam、IGDB、維基百科搜尋封面</small></h2>
               <button type="button" className="x" onClick={() => setIsSearchOpen(false)} aria-label="關閉封面搜尋">×</button>
             </div>
             <div className="mbody">
@@ -416,7 +416,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({ isOpen, onClose, onS
               {searchResults.length > 0 && !isSearching && (
                 <div className="chips">
                   <button type="button" className={`chip${searchFilter === 'ALL' ? ' on' : ''}`} onClick={() => setSearchFilter('ALL')}>全部 ({searchResults.length})</button>
-                  {(['STEAM', 'IGDB', 'GOOGLE'] as const).filter(src => sourceCount(src) > 0).map(src => (
+                  {(['STEAM', 'IGDB', 'WIKI'] as const).filter(src => sourceCount(src) > 0).map(src => (
                     <button key={src} type="button" className={`chip${searchFilter === src ? ' on' : ''}`} onClick={() => setSearchFilter(src)}>{src} ({sourceCount(src)})</button>
                   ))}
                 </div>

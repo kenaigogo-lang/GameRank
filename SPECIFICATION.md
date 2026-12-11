@@ -46,9 +46,9 @@
 
 | 路徑 | 用途 | 需要的環境變數 |
 |---|---|---|
-| `GET /api/cover-search?q=` | 同時搜尋 Steam、IGDB、Google 圖片的封面。中文名稱先用維基百科換成英文再查 IGDB。單一來源失敗不影響其他來源。 | `IGDB_CLIENT_ID`、`IGDB_CLIENT_SECRET`、`GOOGLE_API_KEY`、`GOOGLE_CX` |
+| `GET /api/cover-search?q=` | 同時搜尋 Steam、IGDB、中文維基百科的封面。中文名稱先用維基百科換成英文再查 IGDB；維基百科取同名條目和搜尋前幾筆的主圖，只留直式的圖。單一來源失敗不影響其他來源。 | `IGDB_CLIENT_ID`、`IGDB_CLIENT_SECRET` |
 | `GET /api/genre?title=` | 先查 IGDB 的類型／主題／關鍵字並對應到 14 個類型（最多 3 個）；查不到才請 Gemini 判斷，模型忙碌或停用時自動換模型 | IGDB 設定；選填 `GEMINI_API_KEY`、`GEMINI_MODEL` |
-| `GET /api/health` | 設定檢查。`?check=1` 實際連線測試（未登入只做不耗額度的檢查）；`?igdb=名稱` 顯示 IGDB 原始資料與類型對應結果 | — |
+| `GET /api/health` | 設定檢查。`?check=1` 實際連線測試（未登入只做不耗額度的檢查）；`?igdb=名稱` 顯示 IGDB 原始資料與類型對應結果；`?wiki=名稱` 顯示中文維基找到的條目和主圖 | — |
 | `GET /api/image?url=` | 圖片轉送。有些圖片網站不允許跨網域讀取，瀏覽器無法縮圖時才走這裡。只轉送圖片、上限 8 MB、不轉送內網位址。 | — |
 
 所有函式都需要 `FIREBASE_PROJECT_ID` 來驗證登入憑證。舊的 `VITE_` 前綴名稱目前仍相容。
@@ -62,7 +62,7 @@
 | Firebase Storage | 封面圖 | 依方案而定；新的儲存桶需要 Blaze 方案（用量內仍免費） |
 | IGDB | 封面搜尋 | 每秒 4 次請求 |
 | Steam 商店搜尋 | 封面搜尋 | 無公開限制 |
-| Google Custom Search | 封面搜尋 | 每天 100 次，超過每千次 5 美元 |
+| 中文維基百科 | 封面搜尋、中文名稱轉英文 | 免費，不需要金鑰 |
 | Gemini | 類型判斷 | 依 Google AI Studio 的免費額度 |
 
 ## 功能

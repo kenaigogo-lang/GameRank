@@ -1,8 +1,9 @@
-import { env, fetchWithTimeout, handle, HttpError, json, requireUser } from './_lib/auth.js';
+import { fetchWithTimeout, handle, HttpError, json, requireUser } from './_lib/auth.js';
 import { igdbConfigured, igdbQuery, igdbSearchTerm, quote } from './_lib/igdb.js';
+import { wikiCovers } from './_lib/wikipedia.js';
 
 /**
- * 同時搜尋 Steam、IGDB、Google 圖片，回傳統一格式的封面清單。
+ * 同時搜尋 Steam、IGDB、中文維基百科，回傳統一格式的封面清單。
  * 以前這些請求都在瀏覽器裡經過公開的 corsproxy.io，而且 IGDB 的 Client Secret 會被打包進前端。
  */
 
@@ -10,7 +11,7 @@ export interface UnifiedGame {
   id: string;
   name: string;
   coverUrl: string;
-  source: 'STEAM' | 'IGDB' | 'GOOGLE';
+  source: 'STEAM' | 'IGDB' | 'WIKI';
 }
 
 const searchSteam = async (query: string): Promise<UnifiedGame[]> => {
@@ -43,36 +44,27 @@ const searchIgdb = async (query: string): Promise<UnifiedGame[]> => {
     }));
 };
 
-const searchGoogle = async (query: string): Promise<UnifiedGame[]> => {
-  const key = env('GOOGLE_API_KEY');
-  const cx = env('GOOGLE_CX');
-  if (!key || !cx) return [];
-  const q = `${query} (site:gnn.gamer.com.tw OR site:nintendo.tw)`;
-  const res = await fetchWithTimeout(
-    `https://www.googleapis.com/customsearch/v1?key=${key}&cx=${cx}&q=${encodeURIComponent(q)}&searchType=image&num=10`
-  );
-  if (!res.ok) throw new Error(`Google ${res.status}`);
-  const data = await res.json();
-  return (data.items || []).map((item: { title?: string; link: string }, i: number) => ({
-    id: `google-${i}`,
-    name: item.title || query,
-    coverUrl: item.link,
-    source: 'GOOGLE' as const,
+// 中文維基條目的主圖，多半是中文封面（原本 Google 只搜巴哈姆特 GNN 和任天堂台灣官網，補的也是這一塊）
+const searchWiki = async (query: string): Promise<UnifiedGame[]> =>
+  (await wikiCovers(query)).map(c => ({
+    id: `wiki-${c.pageid}`,
+    name: c.title,
+    coverUrl: c.url!,
+    source: 'WIKI' as const,
   }));
-};
 
 export const GET = handle(async (request: Request) => {
   await requireUser(request);
   const query = (new URL(request.url).searchParams.get('q') || '').trim().slice(0, 100);
   if (!query) throw new HttpError(400, '請輸入遊戲名稱');
 
-  const sources = [searchSteam, searchIgdb, searchGoogle];
+  const sources = [searchSteam, searchIgdb, searchWiki];
   const settled = await Promise.allSettled(sources.map(search => search(query)));
   const failed: string[] = [];
   const results = settled.flatMap((r, i) => {
     if (r.status === 'fulfilled') return r.value;
     console.warn(`cover-search: ${sources[i].name} failed`, r.reason);
-    failed.push(['Steam', 'IGDB', 'Google'][i]);
+    failed.push(['Steam', 'IGDB', '維基百科'][i]);
     return [];
   });
   return json({ results, failed });
