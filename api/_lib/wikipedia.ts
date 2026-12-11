@@ -15,11 +15,12 @@ interface Page { pageid?: number; index?: number; title: string; missing?: strin
 export interface WikiCandidate {
   pageid: number;
   title: string;
+  /** direct：和輸入同名的條目；search：維基搜尋結果 */
+  from: 'direct' | 'search';
   image: string | null;
   width: number | null;
   height: number | null;
   url: string | null;
-  /** 直式或接近正方形的點陣圖才當成封面；橫的多半是標誌或遊戲畫面 */
   isCover: boolean;
 }
 
@@ -30,29 +31,44 @@ const pages = async (params: string): Promise<Page[]> => {
   return all.filter(p => p.pageid && !('missing' in p)).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
 };
 
-const toCandidate = (p: Page): WikiCandidate => {
+// 比對名稱時忽略空白、標點、大小寫，以及條目名稱後面的括號說明，例如「返校 (遊戲)」
+const normalize = (text: string) =>
+  text.replace(/\s*[（(][^)）]*[)）]\s*$/, '').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+
+const toCandidate = (p: Page, from: WikiCandidate['from'], query: string): WikiCandidate => {
   const o = p.original;
   const image = p.pageimage ?? null;
+  const url = p.thumbnail?.source ?? o?.source ?? null;
+  // 遊戲封面在中文維基是「合理使用」的圖，存在中文維基自己的空間（/wikipedia/zh/）；
+  // 維基共享資源（commons）上的多半是人物照片、標誌，不算封面
+  const local = !!url && /\/wikipedia\/zh\//.test(url);
+  const raster = !!image && !/\.svg$/i.test(image);
+  // 同名條目就是這款遊戲，橫的圖（例如 Steam 橫幅）也收；
+  // 搜尋結果雜訊多，只收名稱包含輸入文字、而且是直式的圖
+  const relevant = from === 'direct' || normalize(p.title).includes(normalize(query));
+  const portrait = !!o && o.height >= o.width * 0.9;
   return {
     pageid: p.pageid!,
     title: p.title,
+    from,
     image,
     width: o?.width ?? null,
     height: o?.height ?? null,
-    url: p.thumbnail?.source ?? o?.source ?? null,
-    isCover: !!image && !!o && !/\.svg$/i.test(image) && o.height >= o.width * 0.9,
+    url,
+    isCover: local && raster && relevant && (from === 'direct' || portrait),
   };
 };
 
-/** 同名條目放第一，其餘是維基搜尋的前幾筆；同一條目不重複 */
+/** 先查同名條目；同名條目沒有可用的封面時，才用維基搜尋的前幾筆 */
 export const wikiCandidates = async (query: string): Promise<WikiCandidate[]> => {
-  const [direct, found] = await Promise.all([
-    pages(`titles=${encodeURIComponent(query)}`),
-    pages(`generator=search&gsrnamespace=0&gsrlimit=4&gsrsearch=${encodeURIComponent(query)}`),
-  ]);
-  const seen = new Set<number>();
-  return [...direct, ...found].filter(p => !seen.has(p.pageid!) && !!seen.add(p.pageid!)).map(toCandidate);
+  const direct = (await pages(`titles=${encodeURIComponent(query)}`)).map(p => toCandidate(p, 'direct', query));
+  if (direct.some(c => c.isCover)) return direct;
+  const seen = new Set(direct.map(c => c.pageid));
+  const found = (await pages(`generator=search&gsrnamespace=0&gsrlimit=5&gsrsearch=${encodeURIComponent(query)}`))
+    .filter(p => !seen.has(p.pageid!))
+    .map(p => toCandidate(p, 'search', query));
+  return [...direct, ...found];
 };
 
-export const wikiCovers = async (query: string, limit = 4) =>
+export const wikiCovers = async (query: string, limit = 3) =>
   (await wikiCandidates(query)).filter(c => c.isCover && c.url).slice(0, limit);

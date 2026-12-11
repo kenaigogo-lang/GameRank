@@ -128,7 +128,12 @@ export const GET = async (request: Request) => {
   }
   // /api/health?wiki=遊戲名稱：看中文維基找到哪些條目、哪些圖被當成封面（調整篩選規則用）
   const wikiTitle = params.get('wiki');
-  if (wikiTitle) return json({ candidates: await wikiCandidates(wikiTitle.slice(0, 100)) });
+  if (wikiTitle) {
+    return wikiCandidates(wikiTitle.slice(0, 100)).then(
+      candidates => json({ candidates }),
+      (error: any) => json({ error: String(error?.message || error) }, 502)
+    );
+  }
   const deep = params.get('check') === '1';
   const body: Record<string, unknown> = { settings: settings() };
   if (deep) {
