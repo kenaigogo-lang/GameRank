@@ -19,7 +19,7 @@ export const GET = handle(async (request: Request) => {
   }
   if (!/^https?:$/.test(target.protocol) || PRIVATE_HOST.test(target.hostname)) throw new HttpError(400, '不支援這個圖片網址');
 
-  const upstream = await fetchWithTimeout(target.toString(), { headers: { accept: 'image/*' } }, 10000);
+  const upstream = await fetchWithTimeout(target.toString(), { headers: { accept: 'image/*', 'user-agent': 'GameRank/1.0 (cover image proxy)' } }, 10000);
   const type = upstream.headers.get('content-type') || '';
   if (!upstream.ok || !type.startsWith('image/')) throw new HttpError(502, '這個網址抓不到圖片');
   const length = Number(upstream.headers.get('content-length') || 0);

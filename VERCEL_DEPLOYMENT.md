@@ -30,8 +30,6 @@ VITE_FIREBASE_MEASUREMENT_ID=
 FIREBASE_PROJECT_ID=      # 用來驗證登入憑證，填和 VITE_FIREBASE_PROJECT_ID 一樣的值
 IGDB_CLIENT_ID=           # Twitch Developer Console
 IGDB_CLIENT_SECRET=
-GOOGLE_API_KEY=           # Google Custom Search（封面搜尋）
-GOOGLE_CX=
 GEMINI_API_KEY=           # Google AI Studio（AI 自動判斷類型）
 GEMINI_MODEL=             # 選填，預設 gemini-2.5-flash
 ```
@@ -43,7 +41,7 @@ GEMINI_MODEL=             # 選填，預設 gemini-2.5-flash
 這份文件的舊版曾把真實的 IGDB Client Secret 與 Google API Key 提交到 GitHub，舊版的網頁打包也含有這些金鑰。即使現在已移除，它們仍留在 Git 歷史裡，請到各服務後台**重新產生**：
 
 - IGDB：Twitch Developer Console → 你的應用 → New Secret
-- Google API Key：Google Cloud Console → APIs & Services → Credentials → 重新產生或刪除舊金鑰，並限制只能用 Custom Search API
+- Google API Key：封面搜尋已不再使用 Google Custom Search，到 Google Cloud Console → APIs & Services → Credentials 刪除舊金鑰即可，Vercel 上的 `GOOGLE_API_KEY`、`GOOGLE_CX` 也可以刪掉
 - Gemini：Google AI Studio → API keys。建議建在**沒有綁帳單的專案**（Billing Tier 顯示 Free）：綁了付費帳單的專案不走免費額度，預付餘額用完時每次呼叫都會回 402「prepayment credits are depleted」
 
 產生新的之後，更新上面的 Vercel 環境變數，再重新部署一次。

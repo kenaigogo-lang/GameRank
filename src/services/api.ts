@@ -28,7 +28,7 @@ export interface UnifiedGame {
   id: string;
   name: string;
   coverUrl: string;
-  source: 'STEAM' | 'IGDB' | 'GOOGLE';
+  source: 'STEAM' | 'IGDB' | 'WIKI';
 }
 
 export const searchCovers = async (query: string): Promise<{ results: UnifiedGame[]; failed: string[] }> =>
