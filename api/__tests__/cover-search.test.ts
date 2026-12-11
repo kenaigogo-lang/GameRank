@@ -7,7 +7,7 @@ vi.mock('../_lib/auth.js', async importOriginal => ({
 }));
 
 /** commons：圖放在維基共享資源（人物照片、標誌），不是中文維基自己的合理使用圖 */
-type WikiPage = { title: string; image?: string; w?: number; h?: number; commons?: boolean };
+type WikiPage = { title: string; tw?: string; image?: string; w?: number; h?: number; commons?: boolean };
 
 const wikiResponse = (list: WikiPage[], start = 0) =>
   jsonResponse({
@@ -21,6 +21,7 @@ const wikiResponse = (list: WikiPage[], start = 0) =>
               pageid: start + i + 1,
               index: i + 1,
               title: p.title,
+              ...(p.tw && { varianttitles: { 'zh-tw': p.tw, 'zh-cn': p.title } }),
               ...(p.image && {
                 pageimage: p.image,
                 original: { source: base, width: p.w, height: p.h },
@@ -102,6 +103,20 @@ describe('/api/cover-search', () => {
     mockFetch(steam, w.route);
     expect(wikiNames((await search('動物森友會')).results)).toEqual(['集合啦！動物森友會']);
     expect(w.state.searched).toBe(true);
+  });
+
+  it('簡體條目顯示正體名稱；標明「(遊戲)」的條目橫的圖也收', async () => {
+    mockFetch(
+      steam,
+      wiki(
+        [{ title: '還願', image: 'Ex-votos.jpg', w: 2048, h: 1360, commons: true }],
+        [
+          { title: '还愿 (游戏)', tw: '還願 (遊戲)', image: 'Devotion.png', w: 434, h: 235 },
+          { title: '赤燭遊戲', image: 'Red_Candle.jpg', w: 316, h: 316 },
+        ]
+      ).route
+    );
+    expect(wikiNames((await search('還願')).results)).toEqual(['還願 (遊戲)']);
   });
 
   it('不再呼叫 Google', async () => {

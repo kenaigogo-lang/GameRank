@@ -7,10 +7,20 @@ import { fetchWithTimeout } from './auth.js';
 
 const API =
   'https://zh.wikipedia.org/w/api.php?action=query&format=json&redirects=1&converttitles=1' +
-  '&prop=pageimages&piprop=thumbnail%7Coriginal%7Cname&pithumbsize=600&pilicense=any';
+  '&prop=pageimages%7Cinfo&piprop=thumbnail%7Coriginal%7Cname&pithumbsize=600&pilicense=any&inprop=varianttitles';
 
 interface Image { source: string; width: number; height: number }
-interface Page { pageid?: number; index?: number; title: string; missing?: string; pageimage?: string; thumbnail?: Image; original?: Image }
+interface Page {
+  pageid?: number;
+  index?: number;
+  title: string;
+  missing?: string;
+  pageimage?: string;
+  thumbnail?: Image;
+  original?: Image;
+  /** 條目名稱的各地區寫法，例如 { 'zh-tw': '異度神劍3' } */
+  varianttitles?: Record<string, string>;
+}
 
 export interface WikiCandidate {
   pageid: number;
@@ -26,7 +36,7 @@ export interface WikiCandidate {
 
 const pages = async (params: string): Promise<Page[]> => {
   const res = await fetchWithTimeout(`${API}&${params}`, { headers: { 'user-agent': 'GameRank/1.0 (cover search)' } }, 5000);
-  if (!res.ok) throw new Error(`Wikipedia ${res.status}`);
+  if (!res.ok) throw new Error(`Wikipedia ${res.status}${res.status === 429 ? `：${(await res.text().catch(() => '')).slice(0, 200)}` : ''}`);
   const all = Object.values((await res.json()).query?.pages || {}) as Page[];
   return all.filter(p => p.pageid && !('missing' in p)).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
 };
@@ -43,19 +53,22 @@ const toCandidate = (p: Page, from: WikiCandidate['from'], query: string): WikiC
   // 維基共享資源（commons）上的多半是人物照片、標誌，不算封面
   const local = !!url && /\/wikipedia\/zh\//.test(url);
   const raster = !!image && !/\.svg$/i.test(image);
-  // 同名條目就是這款遊戲，橫的圖（例如 Steam 橫幅）也收；
-  // 搜尋結果雜訊多，只收名稱包含輸入文字、而且是直式的圖
-  const relevant = from === 'direct' || normalize(p.title).includes(normalize(query));
+  // 條目名稱可能是簡體（「异度神剑3」），一律顯示、比對台灣正體的寫法
+  const title = p.varianttitles?.['zh-tw'] || p.title;
+  // 搜尋結果雜訊多，只收名稱包含輸入文字的條目
+  const relevant = from === 'direct' || normalize(title).includes(normalize(query));
+  // 遊戲本身的條目（同名條目，或標明「(遊戲)」的條目），橫的圖（例如 Steam 橫幅）也收；其他只收直式的圖
+  const gamePage = from === 'direct' || /[（(](電子)?遊戲[)）]\s*$/.test(title);
   const portrait = !!o && o.height >= o.width * 0.9;
   return {
     pageid: p.pageid!,
-    title: p.title,
+    title,
     from,
     image,
     width: o?.width ?? null,
     height: o?.height ?? null,
     url,
-    isCover: local && raster && relevant && (from === 'direct' || portrait),
+    isCover: local && raster && relevant && (gamePage || portrait),
   };
 };
 
